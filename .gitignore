@@ -1,0 +1,10 @@
+.godot/
+build/
+assets_src/
+.DS_Store
+*.tmp
+game/_t.gd*
+game/assets/faces/*.png
+game/assets/faces/*.jpg
+game/assets/faces/*.jpeg
+assets/reference/
