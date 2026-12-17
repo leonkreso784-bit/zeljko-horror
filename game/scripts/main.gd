@@ -48,8 +48,23 @@ func _ready() -> void:
 	box.add_child(sub)
 	box.add_child(_spacer(20))
 
-	var host_btn := _button("HOSTAJ IGRU")
+	var web := OS.has_feature("web")
+	var online_btn := _button("IGRAJ ONLINE")
+	online_btn.custom_minimum_size = Vector2(160, 58)
+	online_btn.add_theme_font_size_override("font_size", 22)
+	online_btn.pressed.connect(func(): Net.join_online())
+	box.add_child(online_btn)
+	var online_info := Label.new()
+	online_info.text = "Svi koji kliknu IGRAJ ONLINE su u istoj igri (do %d igrača)." % Net.MAX_PLAYERS
+	online_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	online_info.add_theme_font_size_override("font_size", 13)
+	online_info.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+	box.add_child(online_info)
+	box.add_child(_spacer(10))
+
+	var host_btn := _button("HOSTAJ LOKALNO (LAN / Tailscale)")
 	host_btn.pressed.connect(func(): Net.host())
+	host_btn.visible = not web
 	box.add_child(host_btn)
 
 	var row := HBoxContainer.new()
@@ -62,10 +77,12 @@ func _ready() -> void:
 	var join_btn := _button("PRIDRUŽI SE")
 	join_btn.pressed.connect(_join)
 	row.add_child(join_btn)
+	row.visible = not web
 	box.add_child(row)
 
 	var quit_btn := _button("IZLAZ")
 	quit_btn.pressed.connect(func(): get_tree().quit())
+	quit_btn.visible = not web
 	box.add_child(quit_btn)
 
 	status = Label.new()
@@ -77,16 +94,25 @@ func _ready() -> void:
 
 	var info := Label.new()
 	var ips := Net.local_ips()
-	info.text = "Tvoje IP adrese: %s\nPort: %d   ·   WASD hod · SHIFT trk · CTRL čučanj · F svjetiljka · E interakcija · ESC izbornik" % [", ".join(ips) if ips.size() else "-", Net.PORT]
+	var controls := "WASD hod · SHIFT trk · CTRL čučanj · F svjetiljka · E interakcija · ESC izbornik"
+	if web:
+		info.text = "Klikni u igru da preuzme miš.  ·  " + controls
+	else:
+		info.text = "Tvoje IP adrese: %s   ·   Port: %d\n%s" % [", ".join(ips) if ips.size() else "-", Net.PORT, controls]
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", Color(0.45, 0.45, 0.45))
 	box.add_child(info)
 
-	Net.status_changed.connect(func(s): status.text = s)
+	Net.status_changed.connect(_on_status)
 	var args := OS.get_cmdline_user_args()
-	if "--host" in args:
+	if "--server" in args or OS.has_feature("dedicated_server"):
+		Net.serve.call_deferred()
+		return
+	if "--online" in args:
+		Net.join_online.call_deferred()
+	elif "--host" in args:
 		Net.host.call_deferred()
 	elif "--join" in args:
 		var i := args.find("--join")
@@ -109,6 +135,14 @@ func _process(delta: float) -> void:
 				face = c.get_node_or_null("Face")
 	if face:
 		face.modulate.a = 0.08 + 0.06 * sin(t * 0.7) + (0.5 if fmod(t, 11.0) < 0.07 else 0.0)
+
+func _on_status(txt: String) -> void:
+	if is_instance_valid(status):
+		status.text = txt
+
+func _exit_tree() -> void:
+	if Net.status_changed.is_connected(_on_status):
+		Net.status_changed.disconnect(_on_status)
 
 func _join() -> void:
 	var f := FileAccess.open("user://last_ip.txt", FileAccess.WRITE)

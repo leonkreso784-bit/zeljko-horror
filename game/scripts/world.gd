@@ -18,13 +18,14 @@ var house_lights: Array[Light3D] = []
 var blackout := false
 var game_ended := false
 var players_root: Node3D
-var spawner: MultiplayerSpawner
+var net_t := 0.0
 var zeljko: CharacterBody3D
 var damir: CharacterBody3D
 var nav: NavigationRegion3D
 var rng := RandomNumberGenerator.new()
 var mats := {}
 var house_entered := false
+var ready_peers: Array[int] = []
 
 # HUD
 var hud: CanvasLayer
@@ -78,7 +79,6 @@ func _ready() -> void:
 	damir = CharacterBody3D.new()
 	damir.name = "Damir"
 	damir.set_script(load("res://scripts/damir.gd"))
-	_add_sync(damir, ["position", "rotation", "state", "move_speed"])
 	add_child(damir)
 	damir.position = Vector3(-7.5, -3.5, -34.5)
 	damir.rotation.y = PI / 2
@@ -87,29 +87,20 @@ func _ready() -> void:
 	zeljko = CharacterBody3D.new()
 	zeljko.name = "Zeljko"
 	zeljko.set_script(load("res://scripts/zeljko.gd"))
-	_add_sync(zeljko, ["position", "rotation", "state", "move_speed"])
 	add_child(zeljko)
 	zeljko.position = Vector3(2, 0, -26)
 
 	players_root = Node3D.new()
 	players_root.name = "Players"
 	add_child(players_root)
-	spawner = MultiplayerSpawner.new()
-	spawner.name = "Spawner"
-	add_child(spawner)
-	spawner.spawn_path = spawner.get_path_to(players_root)
-	spawner.add_spawnable_scene("res://scenes/player.tscn")
 
 	_bake_nav()
 
 	if multiplayer.is_server():
-		multiplayer.peer_connected.connect(func(_id): pass)
 		multiplayer.peer_disconnected.connect(_on_peer_left)
-		if Net.restarting:
-			Net.restarting = false
-			get_tree().create_timer(2.0).timeout.connect(func(): _spawn_player(1))
-		else:
-			_spawn_player(1)
+		Net.restarting = false
+		if not Net.dedicated:
+			_add_player(1)
 	else:
 		client_ready.rpc_id(1)
 	_intro()
@@ -197,41 +188,129 @@ func _shot_tour() -> void:
 		get_viewport().get_texture().get_image().save_png(out + "/" + s[0] + ".png")
 	get_tree().quit()
 
-func _add_sync(n: Node, props: Array) -> void:
-	var s := MultiplayerSynchronizer.new()
-	s.name = "Sync"
-	var cfg := SceneReplicationConfig.new()
-	for p in props:
-		var path := NodePath(".:" + p)
-		cfg.add_property(path)
-		cfg.property_set_spawn(path, true)
-		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS if p in ["position", "rotation", "move_speed"] else SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
-	s.replication_config = cfg
-	n.add_child(s)
-
 # ======================= MREŽA =======================
+# Vlastiti, jednostavan sustav: server šalje stanje SAMO igračima koji su javili da je
+# njihov svijet učitan (ready_peers). Radi isto preko ENeta i WebSocketa.
+
+## Pozovi metodu lokalno (na serveru) i na svim spremnim klijentima.
+func _bcast(m: String, args := []) -> void:
+	callv(m, args)
+	for pid in ready_peers:
+		callv("rpc_id", [pid, m] + args)
 
 @rpc("any_peer", "reliable")
 func client_ready() -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	_spawn_player(id)
+	if players_root.get_child_count() >= Net.MAX_PLAYERS:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
 	sync_state.rpc_id(id, _state_dict())
+	var existing := []
+	for p in players_root.get_children():
+		existing.append(p.name.to_int())
+	if not existing.is_empty():
+		add_players.rpc_id(id, existing)
+	for pid in ready_peers:
+		add_players.rpc_id(pid, [id])
+	if not id in ready_peers:
+		ready_peers.append(id)
+	_add_player(id)
+	add_players.rpc_id(id, [id])
 
-func _spawn_player(id: int) -> void:
+@rpc("authority", "reliable")
+func add_players(ids: Array) -> void:
+	for id in ids:
+		_add_player(id)
+
+func _add_player(id: int) -> void:
 	if players_root.has_node(str(id)):
 		return
 	var p: CharacterBody3D = load("res://scenes/player.tscn").instantiate()
 	p.name = str(id)
-	p.position = SPAWN + Vector3(players_root.get_child_count() * 1.5, 0.2, 0)
-	p.rotation.y = 0.0
-	players_root.add_child(p, true)
+	p.position = SPAWN + Vector3(1.4 * (id % 4), 0.3, 0)
+	players_root.add_child(p)
 
-func _on_peer_left(id: int) -> void:
+@rpc("authority", "reliable")
+func remove_player(id: int) -> void:
 	var p := players_root.get_node_or_null(str(id))
 	if p:
 		p.queue_free()
+
+func _on_peer_left(id: int) -> void:
+	ready_peers.erase(id)
+	_bcast("remove_player", [id])
+	# dedicated server: kad svi izađu, nova igra za sljedeću ekipu
+	if Net.dedicated:
+		get_tree().create_timer(2.0).timeout.connect(func():
+			if multiplayer.get_peers().is_empty():
+				print("SERVER: svi izašli — resetiram svijet")
+				get_tree().reload_current_scene())
+
+## Klijent -> server: stanje vlastitog igrača.
+@rpc("any_peer", "unreliable_ordered")
+func pstate(pos: Vector3, yaw: float, pitch: float, light: bool, speed: float, sprint: bool, crouch: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if id == 0:
+		id = 1
+	_apply_pstate(id, pos, yaw, pitch, light, speed, sprint, crouch)
+	if multiplayer.is_server():
+		for pid in ready_peers:
+			if pid != id:
+				pstate_out.rpc_id(pid, id, pos, yaw, pitch, light, speed, sprint, crouch)
+
+## Server -> klijenti: stanje drugih igrača.
+@rpc("authority", "unreliable_ordered")
+func pstate_out(id: int, pos: Vector3, yaw: float, pitch: float, light: bool, speed: float, sprint: bool, crouch: bool) -> void:
+	_apply_pstate(id, pos, yaw, pitch, light, speed, sprint, crouch)
+
+func _apply_pstate(id: int, pos: Vector3, yaw: float, pitch: float, light: bool, speed: float, sprint: bool, crouch: bool) -> void:
+	var p := players_root.get_node_or_null(str(id))
+	if p == null or p.is_local():
+		return
+	p.net_pos = pos
+	p.net_yaw = yaw
+	p.pitch = pitch
+	p.light_on = light
+	p.move_speed = speed
+	p.sprinting = sprint
+	p.crouching = crouch
+	if not p.has_net:
+		p.has_net = true
+		p.global_position = pos
+
+## Server -> klijenti: Željko i Damir.
+@rpc("authority", "unreliable_ordered")
+func npc_state(zp: Vector3, zr: float, zs: int, zsp: float, dp: Vector3, dr: float, ds: int, dsp: float) -> void:
+	zeljko.net_pos = zp; zeljko.net_yaw = zr; zeljko.state = zs; zeljko.move_speed = zsp
+	damir.net_pos = dp; damir.net_yaw = dr; damir.state = ds; damir.move_speed = dsp
+
+@rpc("any_peer", "call_local", "reliable")
+func player_downed(id: int, v: bool) -> void:
+	var s := multiplayer.get_remote_sender_id()
+	if s != 0 and s != 1:
+		return
+	var p := players_root.get_node_or_null(str(id))
+	if p:
+		p.set_downed(v)
+
+func _net_tick(delta: float) -> void:
+	net_t += delta
+	if net_t < 0.066:
+		return
+	net_t = 0.0
+	var lp := local_player()
+	if lp:
+		var args := [lp.global_position, lp.rotation.y, lp.pitch, lp.light_on, lp.move_speed, lp.sprinting, lp.crouching]
+		if multiplayer.is_server():
+			for pid in ready_peers:
+				callv("rpc_id", [pid, "pstate_out", lp.name.to_int()] + args)
+		elif multiplayer.multiplayer_peer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+			callv("rpc_id", [1, "pstate"] + args)
+	if multiplayer.is_server():
+		for pid in ready_peers:
+			npc_state.rpc_id(pid, zeljko.global_position, zeljko.rotation.y, zeljko.state, zeljko.move_speed, damir.global_position, damir.rotation.y, damir.state, damir.move_speed)
 
 func _state_dict() -> Dictionary:
 	var d := {"act": act, "keys": keys, "blackout": blackout, "inter": {}}
@@ -520,7 +599,8 @@ func _forest() -> void:
 	var placed: Array[Vector2] = []
 	var tree_root := Node3D.new(); tree_root.name = "Trees"; nav.add_child(tree_root)
 	var tries := 0
-	while placed.size() < 520 and tries < 9000:
+	var max_trees := 420
+	while placed.size() < max_trees and tries < 9000:
 		tries += 1
 		var p := Vector2(rng.randf_range(-104, 104), rng.randf_range(-104, 95))
 		if _dist_to_path(p) < 4.0:
@@ -539,7 +619,7 @@ func _forest() -> void:
 		var name: String = trees[rng.randi() % trees.size()]
 		var sc := rng.randf_range(0.8, 1.3)
 		var t := _prop(name, Vector3(p.x, -0.05, p.y), rng.randf_range(0, 360), sc, false, tree_root)
-		_vis_range(t, 95.0)
+		_vis_range(t, 60.0 if OS.has_feature("web") else 95.0)
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var cy := CylinderShape3D.new(); cy.radius = 0.35 * sc; cy.height = 6
@@ -548,7 +628,7 @@ func _forest() -> void:
 		sb.add_to_group("nav")
 		t.add_child(sb)
 	# podrast
-	for i in 700:
+	for i in 600:
 		var p := Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 92))
 		if _dist_to_path(p) < 2.2 or p.distance_to(Vector2(0, -40)) < 14.0:
 			continue
@@ -912,17 +992,17 @@ func request_interact(iid: String) -> void:
 		"door":
 			if e["locked"]:
 				if keys.get(e["key"], false):
-					apply.rpc(iid, "unlock", by)
+					_bcast("apply", [iid, "unlock", by])
 				else:
-					apply.rpc(iid, "locked", by)
+					_bcast("apply", [iid, "locked", by])
 				return
-			apply.rpc(iid, "close" if e["open"] else "open", by)
+			_bcast("apply", [iid, "close" if e["open"] else "open", by])
 			noises.append([e["node"].global_position, 12.0])
 		"key", "battery":
-			apply.rpc(iid, "take", by)
+			_bcast("apply", [iid, "take", by])
 		"damir":
 			if damir.state == 0:
-				apply.rpc(iid, "free", by)
+				_bcast("apply", [iid, "free", by])
 
 @rpc("authority", "call_local", "reliable")
 func apply(iid: String, what: String, by: int) -> void:
@@ -987,7 +1067,7 @@ func doors_near(pos: Vector3, dist: float) -> Array:
 
 func npc_open_door(iid: String) -> void:
 	if multiplayer.is_server() and not inter[iid]["open"]:
-		apply.rpc(iid, "open", 0)
+		_bcast("apply", [iid, "open", 0])
 		Sfx.play_at("slam", inter[iid]["node"].global_position, 0.0, 0.8)
 
 func consume_noise(pos: Vector3) -> Vector3:
@@ -1020,6 +1100,7 @@ func local_player() -> Node:
 
 func _process(delta: float) -> void:
 	time_t += delta
+	_net_tick(delta)
 	_update_hud(delta)
 	_update_scares(delta)
 	_update_lights(delta)
@@ -1032,7 +1113,7 @@ func _process(delta: float) -> void:
 	if act == 0:
 		for p in plist:
 			if p.global_position.distance_to(Vector3(0, 0, -40)) < 34.0:
-				set_act_rpc.rpc(1)
+				_bcast("set_act_rpc", [1])
 				break
 	if act == 2 and not house_entered:
 		for p in plist:
@@ -1040,14 +1121,14 @@ func _process(delta: float) -> void:
 			if g.x > -9.5 and g.x < 9.5 and g.z < -33.0 and g.z > -49.5 and g.y > -1.0:
 				house_entered = true
 				get_tree().create_timer(1.5).timeout.connect(func():
-					apply.rpc("door_front", "slam", 0)
-					flicker_all.rpc(2.0))
+					_bcast("apply", ["door_front", "slam", 0])
+					_bcast("flicker_all", [2.0]))
 				break
 	# pobjeda: Damir i barem jedan igrač na cesti
 	if act == 3 and damir.global_position.z > 88.0:
 		for p in plist:
 			if not p.downed and p.global_position.z > 86.0:
-				end_game.rpc(true)
+				_bcast("end_game", [true])
 				return
 	# poraz: svi pali
 	var all_down := true
@@ -1055,7 +1136,7 @@ func _process(delta: float) -> void:
 		if not p.downed:
 			all_down = false
 	if all_down:
-		end_game.rpc(false)
+		_bcast("end_game", [false])
 
 @rpc("authority", "call_local", "reliable")
 func set_act_rpc(a: int) -> void:
@@ -1103,7 +1184,7 @@ func request_revive(target: int) -> void:
 	var a := players_root.get_node_or_null(str(by))
 	var b := players_root.get_node_or_null(str(target))
 	if a and b and b.downed and not a.downed and a.global_position.distance_to(b.global_position) < 3.0:
-		b.set_downed.rpc(false)
+		_bcast("player_downed", [target, false])
 
 @rpc("authority", "call_local", "reliable")
 func on_chase_start(who: int) -> void:
@@ -1147,9 +1228,9 @@ func end_game(won: bool) -> void:
 	if multiplayer.is_server():
 		get_tree().create_timer(16.0 if won else 8.0).timeout.connect(func():
 			if won:
-				back_to_menu.rpc()
+				_bcast("back_to_menu")
 			else:
-				restart.rpc())
+				_bcast("restart"))
 
 @rpc("authority", "call_local", "reliable")
 func restart() -> void:
@@ -1158,6 +1239,9 @@ func restart() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func back_to_menu() -> void:
+	if Net.dedicated:
+		get_tree().create_timer(1.0).timeout.connect(func(): get_tree().reload_current_scene())
+		return
 	Net.leave("Hvala na igranju.")
 
 # ======================= JUMPSCAREOVI (lokalno) =======================

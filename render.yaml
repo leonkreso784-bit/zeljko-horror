@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: zeljko-server
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true

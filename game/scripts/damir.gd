@@ -3,8 +3,10 @@ extends CharacterBody3D
 
 enum S { TIED, FOLLOW, SAVED }
 
-@export var state := S.TIED
-@export var move_speed := 0.0
+var state := S.TIED
+var move_speed := 0.0
+var net_pos := Vector3.INF
+var net_yaw := 0.0
 
 var agent: NavigationAgent3D
 var body: Humanoid
@@ -82,7 +84,12 @@ func _physics_process(delta: float) -> void:
 	elif state != S.TIED and cry.playing:
 		cry.stop()
 	body.animate(move_speed, delta)
-	if not multiplayer.is_server() or state != S.FOLLOW:
+	if not multiplayer.is_server():
+		if net_pos != Vector3.INF:
+			global_position = global_position.lerp(net_pos, clampf(delta * 12.0, 0.0, 1.0)) if global_position.distance_to(net_pos) < 6.0 else net_pos
+			rotation.y = lerp_angle(rotation.y, net_yaw, delta * 12.0)
+		return
+	if state != S.FOLLOW:
 		return
 	var leader: Node3D = null
 	var bd := INF

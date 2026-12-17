@@ -3,8 +3,10 @@ extends CharacterBody3D
 
 enum S { PATROL, INVESTIGATE, CHASE, SEARCH, RETREAT, WAIT }
 
-@export var state := S.WAIT
-@export var move_speed := 0.0
+var state := S.WAIT
+var move_speed := 0.0
+var net_pos := Vector3.INF
+var net_yaw := 0.0
 
 var agent: NavigationAgent3D
 var body: Humanoid
@@ -61,6 +63,9 @@ func _physics_process(delta: float) -> void:
 	body.animate(move_speed, delta)
 	_sounds(delta)
 	if not multiplayer.is_server():
+		if net_pos != Vector3.INF:
+			global_position = global_position.lerp(net_pos, clampf(delta * 12.0, 0.0, 1.0)) if global_position.distance_to(net_pos) < 6.0 else net_pos
+			rotation.y = lerp_angle(rotation.y, net_yaw, delta * 12.0)
 		return
 	_think(delta)
 
@@ -80,7 +85,7 @@ func _think(delta: float) -> void:
 	if state != S.RETREAT and state != S.WAIT:
 		if seen:
 			if state != S.CHASE:
-				world.on_chase_start.rpc(seen.name.to_int())
+				world._bcast("on_chase_start", [seen.name.to_int()])
 			state = S.CHASE
 			target_player = seen
 			last_seen = seen.global_position
@@ -123,7 +128,7 @@ func _think(delta: float) -> void:
 				if not seen and (agent.is_navigation_finished() or timer <= 0.0):
 					state = S.SEARCH
 					timer = 7.0
-					world.on_chase_end.rpc()
+					world._bcast("on_chase_end")
 				var d := global_position.distance_to(target_player.global_position)
 				if d < 1.35 and absf(global_position.y - target_player.global_position.y) < 1.5:
 					_catch(target_player)
@@ -227,8 +232,8 @@ func _listen() -> Vector3:
 	return noise
 
 func _catch(p: Node3D) -> void:
-	p.set_downed.rpc(true)
-	world.on_player_caught.rpc(p.name.to_int())
+	world._bcast("player_downed", [p.name.to_int(), true])
+	world._bcast("on_player_caught", [p.name.to_int()])
 	state = S.RETREAT
 	timer = 9.0
 	target_player = null

@@ -1,10 +1,51 @@
+<div align="center">
+
+# 📼 ŽELJKO
+
+**Besplatni co-op horor u prvom licu. Do 4 igrača. Noćna šuma, stara kuća i netko tko vas lovi.**
+
+*A free co-op found-footage horror game. Bring your friends. Find Damir. Don't look back.*
+
+[![Preuzmi besplatno](https://img.shields.io/badge/PREUZMI_BESPLATNO-macOS-b30000?style=for-the-badge&logo=apple&logoColor=white)](https://leonkreso784-bit.github.io/zeljko-horror/)
+
+### ⬇️ [**leonkreso784-bit.github.io/zeljko-horror**](https://leonkreso784-bit.github.io/zeljko-horror/)
+
+macOS (Intel + Apple Silicon) · browser verzija uskoro · Godot 4.7 · epizoda 1
+
+![Hodnik](media/06_hall.png)
+
+</div>
+
+Željko je oteo vašeg mlađeg brata Damira. Kroz noćnu šumu dolazite do velike kuće,
+tražite ključeve (šupa → ulazna vrata, spavaća soba na katu → ćelija u podrumu),
+oslobađate Damira i bježite natrag do ceste. A Željko vas vidi, čuje, otvara vrata
+i lovi — pa pazite jedni na druge i dižite pale suigrače.
+
+- 👥 **Co-op do 4 igrača** — oživljavanje suigrača, zajednički bijeg
+- 👁️ **Željko AI** — vid, sluh, otvara vrata, lovi
+- 📼 **VHS / found-footage izgled** — REC overlay, šum, datum na snimci
+- 🔊 **Proceduralno generirani zvukovi** i skriptirani jumpscareovi
+- 🌲 **CC0 modeli i teksture** s [Poly Havena](https://polyhaven.com)
+
+| | |
+|---|---|
+| ![Kuća](media/04_front.png) | ![Željko](media/09_zeljko.png) |
+| ![Podrum](media/08_basement.png) | ![Šuma](media/02_forest.png) |
+
+Brza instalacija (Terminal):
+```
+curl -fsSL https://leonkreso784-bit.github.io/zeljko-horror/install.sh | bash
+```
+
+---
+
 # ŽELJKO — co-op horror (epizoda 1)
 
 Željko je oteo vašeg mlađeg brata Damira i odveo ga u staru kuću iznad sela.
 Vas dvojica kroz šumu idete po njega. Pronađite ključeve, oslobodite Damira u podrumu
 i pobjegnite do ceste — dok vas Željko lovi.
 
-Igra je 3D, co-op za 2 igrača preko interneta, za macOS (Intel i Apple Silicon).
+Igra je 3D, co-op za do 4 igrača preko interneta — u pregledniku ili kao macOS aplikacija (Intel i Apple Silicon).
 Napravljena u Godotu 4.7 (GDScript), sa CC0 modelima i teksturama s Poly Havena.
 
 ---
@@ -32,7 +73,11 @@ Ili ručno:
    - Alternativa: **System Settings → Privacy & Security** → dolje "Zeljko was blocked" → **Open Anyway**.
 4. Kad igra prvi put hosta, Mac pita smije li primati mrežne veze → **Allow**.
 
-## 2. Igranje zajedno preko interneta (Tailscale — besplatno, bez servera)
+## 2. Igranje zajedno
+
+**Najlakše — IGRAJ ONLINE:** svi (do 4) otvore igru u pregledniku → https://leonkreso784-bit.github.io/zeljko-horror/play/ ili u Mac aplikaciji, i kliknu **IGRAJ ONLINE**. Svi završe u istoj igri na zajedničkom serveru. Ako je server "spavao", prvo spajanje traje do minute.
+
+### Alternativa: lokalni host (Tailscale / isti WiFi)
 
 Jedan igrač je **host** (pokreće igru), drugi se **spaja** na njega.
 Da bi se vidjeli preko interneta, obojica instalirajte **Tailscale** (privatna mreža, kao da ste u istom WiFi-ju):
@@ -68,7 +113,7 @@ Port igre: **7777 (UDP)**.
 - Ako Željko uhvati jednog, drugi ga može **podići** (držati E kraj njega). Ako padnete obojica — ispočetka.
 - Skrivanje: ugasi svjetiljku, čučni, prekini mu liniju pogleda.
 
-## 5. Lica Željka i Damira (tvoje fotografije)
+## 5. Vlastita lica likova (modding)
 
 Igra trenutno koristi privremena, generirana lica. Za prava lica:
 
@@ -102,4 +147,4 @@ docs/research/ istraživanje (Godot stack, mreža, dizajn)
 ## Licence
 
 Modeli i teksture: [Poly Haven](https://polyhaven.com) — CC0. Zvukovi su generirani u kodu.
-Repo je javan. Fotografije stvarnih osoba (Željko, Damir) ne stavljajte u javni repo bez njihovog pristanka — za privatni build držite ih samo lokalno u `game/assets/faces/`.
+Slike lica u `game/assets/faces/` se ne šalju u repo (.gitignore) — ostaju samo u tvom lokalnom buildu.

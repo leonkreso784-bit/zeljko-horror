@@ -9,10 +9,13 @@ const ACCEL := 10.0
 const GRAVITY := 18.0
 const MOUSE_SENS := 0.0022
 
-@export var pitch := 0.0
-@export var light_on := true
-@export var move_speed := 0.0
-@export var sprinting := false
+var pitch := 0.0
+var light_on := true
+var move_speed := 0.0
+var sprinting := false
+var net_pos := Vector3.ZERO
+var net_yaw := 0.0
+var has_net := false
 
 var downed := false
 var crouching := false
@@ -69,7 +72,8 @@ func _ready() -> void:
 
 	if is_local():
 		# početna pozicija (host lijevo, gost desno od kombija)
-		global_position = Vector3(1.5 if multiplayer.is_server() else 3.0, 0.3, 91.0)
+		var slot := 0 if multiplayer.is_server() else 1 + (name.to_int() % 3)
+		global_position = Vector3(1.5 + slot * 1.4, 0.3, 91.0)
 		cam = Camera3D.new()
 		cam.fov = 75
 		cam.near = 0.05
@@ -106,6 +110,10 @@ func _physics_process(delta: float) -> void:
 	head.rotation.x = pitch
 	if is_local():
 		_local_move(delta)
+	elif has_net:
+		var d := global_position.distance_to(net_pos)
+		global_position = net_pos if d > 8.0 else global_position.lerp(net_pos, clampf(delta * 14.0, 0.0, 1.0))
+		rotation.y = lerp_angle(rotation.y, net_yaw, delta * 14.0)
 	_footsteps(delta)
 	body.pose = "down" if downed else "stand"
 	body.animate(move_speed, delta)
@@ -220,11 +228,8 @@ func _update_light(delta: float) -> void:
 	flash.visible = on
 	flash.light_energy = lerpf(flash.light_energy, e, delta * 20.0)
 
-@rpc("any_peer", "call_local", "reliable")
+## Poziva world.player_downed (samo server odlučuje).
 func set_downed(v: bool) -> void:
-	var sender := multiplayer.get_remote_sender_id()
-	if sender != 0 and sender != 1:
-		return   # samo server smije
 	downed = v
 	if v:
 		velocity = Vector3.ZERO
