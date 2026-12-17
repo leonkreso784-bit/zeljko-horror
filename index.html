@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ŽELJKO — co-op horror</title>
+<style>
+  :root { --red:#b3120f; --bg:#060404; --fg:#d9d2c9; --dim:#8a8079; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 -apple-system, "Helvetica Neue", sans-serif; }
+  body::after { content:""; position:fixed; inset:0; pointer-events:none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+                radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.85)); }
+  main { max-width:760px; margin:0 auto; padding:72px 24px 96px; }
+  h1 { font-size:clamp(64px, 14vw, 128px); letter-spacing:.06em; color:var(--red); margin:0; line-height:1;
+       text-shadow:0 0 30px rgba(179,18,15,.45); animation:flick 6s infinite; }
+  @keyframes flick { 0%,92%,100%{opacity:1} 93%{opacity:.2} 94%{opacity:1} 96%{opacity:.4} 97%{opacity:1} }
+  .tag { color:var(--dim); margin:12px 0 40px; font-size:19px; }
+  .rec { position:fixed; top:18px; right:22px; font:14px monospace; color:#fff; opacity:.8; }
+  .rec b { color:#e33; }
+  a.btn { display:inline-block; background:var(--red); color:#fff; text-decoration:none; font-weight:700;
+          padding:18px 34px; border-radius:6px; font-size:20px; letter-spacing:.04em; }
+  a.btn:hover { background:#d4160f; }
+  .sub { color:var(--dim); font-size:14px; margin-top:10px; }
+  h2 { color:#efe8de; font-size:22px; margin:56px 0 12px; border-bottom:1px solid #2a2220; padding-bottom:8px; }
+  pre { background:#120c0b; border:1px solid #2e2422; padding:16px; border-radius:6px; overflow-x:auto;
+        font-size:14px; color:#f3e6d8; position:relative; }
+  button.copy { position:absolute; top:8px; right:8px; background:#2e2422; color:var(--fg); border:0;
+                padding:6px 10px; border-radius:4px; cursor:pointer; font-size:12px; }
+  ol li, ul li { margin:6px 0; }
+  table { border-collapse:collapse; width:100%; }
+  td { padding:6px 10px; border-bottom:1px solid #1e1715; }
+  td:first-child { color:#fff; font-family:monospace; white-space:nowrap; }
+  .note { color:var(--dim); font-size:14px; }
+  code { background:#1a1210; padding:1px 6px; border-radius:3px; }
+</style>
+</head>
+<body>
+<div class="rec"><b>●</b> REC &nbsp;PROS 17 1997</div>
+<main>
+  <h1>ŽELJKO</h1>
+  <p class="tag">Oteo je Damira. Vas dvojica idete po njega.<br>Co-op 3D horror za 2 igrača · macOS</p>
+
+  <a class="btn" href="https://github.com/leonkreso784-bit/zeljko-horror/releases/latest/download/Zeljko-mac.zip">⬇ SKINI ZA MAC</a>
+  <p class="sub">~220 MB · Intel i Apple Silicon · besplatno</p>
+
+  <h2>Najlakše: instalacija jednom naredbom</h2>
+  <p>Otvori <b>Terminal</b> (Cmd+Space → upiši „Terminal”), zalijepi ovo i stisni Enter.
+     Skine igru, stavi je u Applications, makne Macovu blokadu i pokrene je:</p>
+  <pre id="cmd">curl -fsSL https://leonkreso784-bit.github.io/zeljko-horror/install.sh | bash<button class="copy" onclick="navigator.clipboard.writeText(document.getElementById('cmd').firstChild.textContent.trim());this.textContent='Kopirano!'">Kopiraj</button></pre>
+
+  <h2>Ili ručno (preko gumba gore)</h2>
+  <ol>
+    <li>Dvoklik na skinuti <code>Zeljko-mac.zip</code> → dobiješ <code>Zeljko.app</code>.</li>
+    <li><b>Desni klik</b> na <code>Zeljko.app</code> → <b>Open</b> → opet <b>Open</b>.</li>
+    <li>Ako Mac kaže da je „oštećena”: u Terminalu <code>xattr -dr com.apple.quarantine ~/Downloads/Zeljko.app</code></li>
+  </ol>
+
+  <h2>Kako igrati zajedno</h2>
+  <p><b>Isti WiFi:</b> jedan klikne <b>HOSTAJ IGRU</b>, drugi upiše njegovu IP adresu (piše dolje u izborniku igre) i klikne <b>PRIDRUŽI SE</b>.</p>
+  <p><b>Svaki kod svoje kuće:</b></p>
+  <ol>
+    <li>Obojica instalirajte <a href="https://tailscale.com/download" style="color:#e66">Tailscale</a> (besplatno) i ulogirajte se.</li>
+    <li>Host pozove drugog u svoju Tailscale mrežu (Users → Invite).</li>
+    <li>Host u Tailscale ikoni gore u traci vidi svoju IP adresu (počinje s <code>100.</code>) i pošalje je.</li>
+    <li>Host klikne <b>HOSTAJ IGRU</b>, drugi upiše <code>100.x.x.x</code> i klikne <b>PRIDRUŽI SE</b>.</li>
+    <li>Kad Mac pita smije li igra primati veze → <b>Allow</b>.</li>
+  </ol>
+  <p class="note">Glasovni chat nije u igri — koristite Discord ili FaceTime.</p>
+
+  <h2>Kontrole</h2>
+  <table>
+    <tr><td>W A S D</td><td>hodanje</td></tr>
+    <tr><td>SHIFT</td><td>trčanje — on čuje trčanje</td></tr>
+    <tr><td>CTRL</td><td>čučanj — tiše, teže te vidi</td></tr>
+    <tr><td>F</td><td>svjetiljka — baterija se troši</td></tr>
+    <tr><td>E</td><td>interakcija · držati za otključavanje i podizanje prijatelja</td></tr>
+    <tr><td>ESC</td><td>izbornik</td></tr>
+  </table>
+
+  <p class="note" style="margin-top:56px">Napravljeno u Godotu · modeli i teksture: Poly Haven (CC0) ·
+    <a href="https://github.com/leonkreso784-bit/zeljko-horror" style="color:#a99">izvorni kod</a></p>
+</main>
+</body>
+</html>
