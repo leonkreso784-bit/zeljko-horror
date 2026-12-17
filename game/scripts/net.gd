@@ -43,9 +43,22 @@ func serve() -> void:
 		get_tree().quit(1)
 		return
 	multiplayer.multiplayer_peer = peer
-	multiplayer.peer_connected.connect(func(id): print("SERVER: igrač ušao ", id, " (ukupno ", multiplayer.get_peers().size(), ")"))
-	multiplayer.peer_disconnected.connect(func(id): print("SERVER: igrač izašao ", id))
-	print("SERVER: sluša na portu ", port)
+	multiplayer.peer_connected.connect(func(id): printerr("SERVER: igrač ušao ", id, " (ukupno ", multiplayer.get_peers().size(), ")"))
+	multiplayer.peer_disconnected.connect(func(id): printerr("SERVER: igrač izašao ", id, " (ostalo ", multiplayer.get_peers().size(), ")"))
+	printerr("SERVER: sluša na portu ", port)
+	# Render besplatni plan uspava server bez HTTP prometa — dok ima igrača, budi sam sebe.
+	var ext := OS.get_environment("RENDER_EXTERNAL_URL")
+	if ext != "":
+		var t := Timer.new()
+		t.wait_time = 240.0
+		t.autostart = true
+		t.timeout.connect(func():
+			if not multiplayer.get_peers().is_empty():
+				var r := HTTPRequest.new()
+				add_child(r)
+				r.request_completed.connect(func(_a, _b, _c, _d): r.queue_free())
+				r.request(ext))
+		add_child(t)
 	get_tree().change_scene_to_file("res://scenes/world.tscn")
 
 # ---------- lokalni host (ENet) ----------

@@ -245,7 +245,7 @@ func _on_peer_left(id: int) -> void:
 	if Net.dedicated:
 		get_tree().create_timer(2.0).timeout.connect(func():
 			if multiplayer.get_peers().is_empty():
-				print("SERVER: svi izašli — resetiram svijet")
+				printerr("SERVER: svi izašli — resetiram svijet")
 				get_tree().reload_current_scene())
 
 ## Klijent -> server: stanje vlastitog igrača.
@@ -338,6 +338,10 @@ func sync_state(d: Dictionary) -> void:
 
 # ======================= OKOLIŠ =======================
 
+## Lagana grafika: preglednik i slabija računala (ili argument --low).
+func low_gfx() -> bool:
+	return OS.has_feature("web") or "--low" in OS.get_cmdline_user_args()
+
 func _environment() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
@@ -373,13 +377,19 @@ func _environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 0.72
+	if low_gfx():
+		env.volumetric_fog_enabled = false
+		env.ssao_enabled = false
+		env.glow_enabled = false
+		env.fog_density = 0.035
+		get_viewport().scaling_3d_scale = 0.75
 	we.environment = env
 	add_child(we)
 
 	var moon := DirectionalLight3D.new()
 	moon.light_color = Color(0.55, 0.62, 0.85)
 	moon.light_energy = 0.75
-	moon.shadow_enabled = true
+	moon.shadow_enabled = not low_gfx()
 	moon.directional_shadow_max_distance = 60
 	moon.light_volumetric_fog_energy = 0.6
 	moon.rotation_degrees = Vector3(-38, 30, 0)
@@ -619,7 +629,7 @@ func _forest() -> void:
 		var name: String = trees[rng.randi() % trees.size()]
 		var sc := rng.randf_range(0.8, 1.3)
 		var t := _prop(name, Vector3(p.x, -0.05, p.y), rng.randf_range(0, 360), sc, false, tree_root)
-		_vis_range(t, 60.0 if OS.has_feature("web") else 95.0)
+		_vis_range(t, 42.0 if low_gfx() else 95.0)
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var cy := CylinderShape3D.new(); cy.radius = 0.35 * sc; cy.height = 6
@@ -635,7 +645,7 @@ func _forest() -> void:
 		var name: String = under[rng.randi() % under.size()]
 		var big := name in ["boulder_01", "dead_tree_trunk", "tree_stump_01", "tree_stump_02"]
 		var u := _prop(name, Vector3(p.x, -0.02, p.y), rng.randf_range(0, 360), rng.randf_range(0.7, 1.3), big, tree_root)
-		_vis_range(u, 40.0)
+		_vis_range(u, 18.0 if low_gfx() else 40.0)
 
 # ======================= KUĆA =======================
 
@@ -722,7 +732,7 @@ func _house() -> void:
 		l.light_color = Color(1.0, 0.62, 0.32)
 		l.light_energy = 1.8
 		l.omni_range = 8.5
-		l.shadow_enabled = true
+		l.shadow_enabled = not low_gfx()
 		l.light_volumetric_fog_energy = 0.8
 		l.position = lp
 		add_child(l)
