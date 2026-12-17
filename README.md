@@ -11,6 +11,15 @@ Napravljena u Godotu 4.7 (GDScript), sa CC0 modelima i teksturama s Poly Havena.
 
 ## 1. Skidanje i pokretanje (za oba igrača)
 
+**Stranica za preuzimanje:** https://leonkreso784-bit.github.io/zeljko-horror/
+
+Najlakše — u Terminalu:
+```
+curl -fsSL https://leonkreso784-bit.github.io/zeljko-horror/install.sh | bash
+```
+
+Ili ručno:
+
 1. Skini `Zeljko-mac.zip` s **Releases**: https://github.com/leonkreso784-bit/zeljko-horror/releases/latest
 2. Dvoklik na zip → dobiješ `Zeljko.app`. Premjesti ga u **Applications** (nije obavezno).
 3. **Prvo pokretanje** — Mac blokira aplikacije koje nisu iz App Storea:
